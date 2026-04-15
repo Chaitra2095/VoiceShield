@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#020610">
+  <title>VoiceShield — AI Personal Safety</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- Scanline overlay -->
+<div class="scanline"></div>
+
+<!-- SOS flash overlay -->
+<div class="sos-overlay" id="sosOverlay"></div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<!-- ── Contact Modal ─────────────────────────────────────── -->
+<div class="modal-overlay" id="contactModal">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title" id="modalTitle">Add Emergency Contact</div>
+    <input type="hidden" id="modalContactId">
+
+    <div class="inp-group">
+      <label class="inp-lbl">Full Name</label>
+      <input class="inp" id="modalName" placeholder="e.g. Mom, Ravi, John…" maxlength="60" autocomplete="name">
+      <div class="inp-err" id="nameErr"></div>
+    </div>
+    <div class="inp-group">
+      <label class="inp-lbl">Phone Number (with country code)</label>
+      <input class="inp" id="modalPhone" placeholder="+91 98765 43210" type="tel" maxlength="20">
+      <div class="inp-err" id="phoneErr"></div>
+    </div>
+    <div class="inp-group">
+      <label class="inp-lbl">Relationship (optional)</label>
+      <input class="inp" id="modalRel" placeholder="Family / Friend / Colleague" maxlength="30">
+    </div>
+
+    <div class="btn-row" style="margin-top:6px">
+      <button class="btn btn-outline btn-sm" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary btn-sm" onclick="saveContact()">Save Contact</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════ -->
+<!--  APP SHELL                                            -->
+<!-- ══════════════════════════════════════════════════════ -->
+<div class="app">
+
+  <!-- Status Bar -->
+  <div class="status-bar">
+    <span class="time" id="clock">09:41</span>
+    <div class="right">
+      <div class="conn-dot" id="connDot"></div>
+      <span id="connText" style="font-size:10px">Connecting…</span>
+      &nbsp;·&nbsp; 🔋 82%
+    </div>
+  </div>
+
+  <!-- Top Nav -->
+  <div class="top-nav">
+    <div class="brand">
+      <div class="brand-icon">🛡</div>
+      <div class="brand-name">Voice<span>Shield</span></div>
+    </div>
+    <div class="shield-badge idle" id="shieldBadge">
+      <div class="badge-dot"></div>
+      <span>IDLE</span>
+    </div>
+  </div>
+
+  <!-- ── PAGES ──────────────────────────────────────────── -->
+  <div class="pages">
+
+    <!-- ══ PAGE: HOME ══════════════════════════════════════ -->
+    <div class="page active" id="page-home">
+
+      <div>
+        <div class="pg-title">AI Personal<br>Safety Guard</div>
+        <div class="pg-sub">Real-time voice threat detection<br>powered by on-device + server AI</div>
+      </div>
+
+      <!-- Home orb -->
+      <div class="home-orb-wrap">
+        <div class="home-orb-rel">
+          <div class="h-ring"></div>
+          <div class="h-ring"></div>
+          <div class="h-ring"></div>
+          <div class="pulse-ring"></div>
+          <div class="pulse-ring"></div>
+          <div class="pulse-ring"></div>
+          <div class="h-core" id="homeOrb">🎙️</div>
+        </div>
+      </div>
+
+      <!-- Active banner -->
+      <div class="bg-banner" id="bgBanner">
+        <span style="font-size:18px">🟢</span>
+        <div>
+          <div class="bg-banner-txt">● MONITORING ACTIVE</div>
+          <div class="bg-banner-sub">Listening in background across all pages</div>
+        </div>
+      </div>
+
+      <button class="btn btn-activate" id="activateBtn" onclick="toggleProtection()">
+        🛡 Activate Protection
+      </button>
+
+      <div id="speechSupport" style="font-family:var(--f-mono);font-size:11px;color:var(--amber);text-align:center;min-height:14px"></div>
+
+      <!-- Quick stats -->
+      <div class="card glow">
+        <div class="card-hdr">📊 Quick Status</div>
+        <div class="metrics">
+          <div class="metric">
+            <div class="metric-lbl">Session</div>
+            <div class="metric-val blue sm" id="sessionTime">00:00</div>
+          </div>
+          <div class="metric">
+            <div class="metric-lbl">Alerts</div>
+            <div class="metric-val" id="alertCount">0</div>
+          </div>
+          <div class="metric">
+            <div class="metric-lbl">Status</div>
+            <div class="metric-val sm" id="homeState">IDLE</div>
+          </div>
+          <div class="metric">
+            <div class="metric-lbl">Contacts</div>
+            <div class="metric-val green" id="contactsCount">0</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Live AI scores preview -->
+      <div class="card">
+        <div class="card-hdr">🧠 AI Engine Live</div>
+        <div class="det-list">
+          <div class="det-row">
+            <div class="det-label">Keyword Match</div>
+            <div class="det-track"><div class="det-fill" id="db-keyword"></div></div>
+            <div class="det-pct" id="dp-keyword">0%</div>
+          </div>
+          <div class="det-row">
+            <div class="det-label">Voice Stress</div>
+            <div class="det-track"><div class="det-fill" id="db-stress-h" style="width:0%;background:var(--neon);box-shadow:0 0 4px var(--neon)"></div></div>
+            <div class="det-pct" id="dp-stress-h">0%</div>
+          </div>
+          <div class="det-row">
+            <div class="det-label">Tone Anomaly</div>
+            <div class="det-track"><div class="det-fill" id="db-tone-h" style="width:0%;background:var(--neon);box-shadow:0 0 4px var(--neon)"></div></div>
+            <div class="det-pct" id="dp-tone-h">0%</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="pb"></div>
+    </div>
+    <!-- ── END HOME ──────────────────────────────────────── -->
+
+
+    <!-- ══ PAGE: DASHBOARD ═════════════════════════════════ -->
+    <div class="page" id="page-dashboard">
+
+      <div>
+        <div class="pg-title">Live Dashboard</div>
+        <div class="pg-sub">Real-time audio analytics & threat monitor</div>
+      </div>
+
+      <!-- Danger banner -->
+      <div class="danger-banner" id="dangerBanner">
+        <div class="db-title">⚠️ DANGER DETECTED</div>
+        <div class="db-msg" id="dangerMsg">Analyzing threat…</div>
+        <div class="btn-row">
+          <button class="btn btn-sm btn-grn-sm" id="falseAlarmBtn" onclick="falseAlarmClick()">✓ False Alarm</button>
+          <button class="btn btn-sm btn-red-sm" onclick="triggerSOS('user_confirmed')">🚨 Confirm SOS</button>
+        </div>
+      </div>
+
+      <!-- Safe status banner (shown after false alarm) -->
+      <div id="safeBanner" style="display:none;background:rgba(0,200,100,.12);border:1px solid #00c864;border-radius:12px;padding:14px 16px;margin-bottom:12px;text-align:center">
+        <div style="font-size:16px;font-weight:700;color:#00c864;letter-spacing:1px">✅ STATUS: SAFE</div>
+        <div style="font-size:12px;color:#a0b0c0;margin-top:4px">False alarm confirmed. Contacts notified. User is safe.</div>
+      </div>
+
+      <!-- System State -->
+      <div class="card glow">
+        <div class="card-hdr">🔮 System State</div>
+        <div class="state-center">
+          <div class="state-wrap">
+            <div class="state-ring"></div>
+            <div class="state-ring"></div>
+            <div class="state-ring"></div>
+            <div class="state-orb idle" id="stateOrb">🎙️</div>
+          </div>
+          <div class="state-lbl" id="stateLbl">IDLE — Not Monitoring</div>
+        </div>
+      </div>
+
+      <!-- Waveform -->
+      <div class="card">
+        <div class="card-hdr">〰️ Live Waveform (Real Mic)</div>
+        <div class="waveform" id="waveform"></div>
+      </div>
+
+      <!-- Live transcript -->
+      <div class="card">
+        <div class="card-hdr">🗣️ Live Transcript</div>
+        <div class="transcript-box" id="transcriptBox">
+          <span style="color:var(--txt3)">Not listening…</span>
+        </div>
+        <div style="font-family:var(--f-mono);font-size:10px;color:var(--txt3);margin-top:6px;text-align:center">
+          Powered by Web Speech API (Chrome recommended)
+        </div>
+      </div>
+
+      <!-- Detection scores -->
+      <div class="card">
+        <div class="card-hdr">🧪 Detection Scores</div>
+        <div class="det-list">
+          <div class="det-row">
+            <div class="det-label">Panic Keyword</div>
+            <div class="det-track"><div class="det-fill" id="db-keyword" style="width:0%"></div></div>
+            <div class="det-pct" id="dp-keyword">0%</div>
+          </div>
+          <div class="det-row">
+            <div class="det-label">Voice Stress</div>
+            <div class="det-track"><div class="det-fill" id="db-stress"></div></div>
+            <div class="det-pct" id="dp-stress">0%</div>
+          </div>
+          <div class="det-row">
+            <div class="det-label">Tone Anomaly</div>
+            <div class="det-track"><div class="det-fill" id="db-tone"></div></div>
+            <div class="det-pct" id="dp-tone">0%</div>
+          </div>
+          <div class="det-row">
+            <div class="det-label">Repetition ×<span id="dashRep">0</span></div>
+            <div class="det-track"><div class="det-fill" id="db-rep"></div></div>
+            <div class="det-pct" id="dp-rep">0%</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Metrics grid -->
+      <div class="metrics">
+        <div class="metric">
+          <div class="metric-lbl">Uptime</div>
+          <div class="metric-val blue sm" id="dashTimer">00:00</div>
+        </div>
+        <div class="metric">
+          <div class="metric-lbl">Alerts</div>
+          <div class="metric-val red" id="dashAlertCount">0</div>
+        </div>
+        <div class="metric">
+          <div class="metric-lbl">Confidence</div>
+          <div class="metric-val sm" id="dashConfidence">—</div>
+        </div>
+        <div class="metric">
+          <div class="metric-lbl">GPS</div>
+          <div class="metric-val sm" id="dashLocation" style="color:var(--txt2)">OFF</div>
+        </div>
+      </div>
+
+      <!-- Demo simulate -->
+      <div class="sim-btn" onclick="simulateDanger()">
+        ⚡ Simulate Danger Event — sends real keyword to backend
+      </div>
+
+      <!-- Activity log -->
+      <div class="card">
+        <div class="card-hdr">📋 Activity Log</div>
+        <div class="log-list" id="activityLog">
+          <div class="log-item">
+            <div class="log-t">--:--</div>
+            <div class="log-m">Waiting for connection…</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="pb"></div>
+    </div>
+    <!-- ── END DASHBOARD ─────────────────────────────────── -->
+
+
+    <!-- ══ PAGE: EMERGENCY ═════════════════════════════════ -->
+    <div class="page" id="page-emergency">
+
+      <div>
+        <div class="pg-title">Emergency Settings</div>
+        <div class="pg-sub">Manage contacts, keywords & triggers</div>
+      </div>
+
+      <!-- SOS Button -->
+      <button class="btn btn-danger" onclick="manualSOS()">
+        🆘 SEND SOS NOW
+      </button>
+
+      <!-- Contacts -->
+      <div class="card glow">
+        <div class="card-hdr" style="justify-content:space-between">
+          👥 Emergency Contacts
+          <button class="btn btn-outline btn-sm" onclick="openAddContact()" style="margin-left:auto">+ Add</button>
+        </div>
+        <div class="contact-list" id="contactList">
+          <div style="text-align:center;padding:14px;color:var(--txt3);font-size:13px">Loading…</div>
+        </div>
+      </div>
+
+      <!-- Panic keyword -->
+      <div class="card">
+        <div class="card-hdr">🔑 Panic Keyword</div>
+        <div class="kw-display" id="kwDisplay">HELP</div>
+        <div style="margin-top:12px">
+          <div class="inp-group" style="margin-bottom:8px">
+            <label class="inp-lbl">Set New Keyword</label>
+            <input class="inp" id="kwInput" placeholder="e.g. SHIELD, RESCUE, HELP…" maxlength="20">
+          </div>
+          <button class="btn btn-outline btn-sm" onclick="saveKeyword()" style="width:100%">Update Keyword</button>
+        </div>
+        <div class="feedback" id="kwFeedback"></div>
+      </div>
+
+      <!-- Settings toggles -->
+      <div class="card">
+        <div class="card-hdr">⚙️ Trigger Settings</div>
+        <div class="tog-row">
+          <div class="tog-info">
+            <div class="tog-title">3× Repetition Trigger</div>
+            <div class="tog-desc">Auto-SOS when panic keyword heard 3× in 10 seconds</div>
+          </div>
+          <label class="toggle">
+            <input type="checkbox" id="repToggle" checked onchange="toggleSetting('rep')">
+            <div class="tog-track"></div>
+            <div class="tog-knob"></div>
+          </label>
+        </div>
+        <div class="divider"></div>
+        <div class="tog-row">
+          <div class="tog-info">
+            <div class="tog-title">Auto-Share GPS Location</div>
+            <div class="tog-desc">Sends real GPS coordinates with SOS alerts via Twilio</div>
+          </div>
+          <label class="toggle">
+            <input type="checkbox" id="locToggle" checked onchange="toggleSetting('loc')">
+            <div class="tog-track"></div>
+            <div class="tog-knob"></div>
+          </label>
+        </div>
+        <div class="divider"></div>
+        <div class="tog-row">
+          <div class="tog-info">
+            <div class="tog-title">Vibration Alert</div>
+            <div class="tog-desc">Vibrate device on danger detection</div>
+          </div>
+          <label class="toggle">
+            <input type="checkbox" id="vibToggle" onchange="toggleSetting('vib')">
+            <div class="tog-track"></div>
+            <div class="tog-knob"></div>
+          </label>
+        </div>
+      </div>
+
+      <!-- GPS info -->
+      <div class="card">
+        <div class="card-hdr">📍 Location Status</div>
+        <div class="metrics">
+          <div class="metric" style="grid-column:1/-1">
+            <div class="metric-lbl">Real GPS Coordinates</div>
+            <div style="font-family:var(--f-mono);font-size:12px;color:var(--cyan);margin-top:5px" id="coordsDisplay">
+              Requesting location…
+            </div>
+            <div style="font-size:11px;color:var(--txt2);margin-top:3px">Sent with every SOS alert via Twilio SMS + Google Maps link</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="pb"></div>
+    </div>
+    <!-- ── END EMERGENCY ─────────────────────────────────── -->
+
+
+    <!-- ══ PAGE: ABOUT ══════════════════════════════════════ -->
+    <div class="page" id="page-about">
+
+      <div class="about-hero">
+        <span class="about-ico">🛡️</span>
+        <h1>VoiceShield</h1>
+        <p>Full-stack AI personal safety system<br>with real microphone, speech AI & Twilio SMS</p>
+      </div>
+
+      <div class="card glow">
+        <div class="card-hdr">📖 How It Works</div>
+        <div style="display:flex;flex-direction:column;gap:14px">
+          <div class="info-step">
+            <div class="step-n">1</div>
+            <div class="step-b">
+              <h4>Activate Protection</h4>
+              <p>Click Activate — the browser requests real microphone permission. Audio streams to the Node.js backend via Socket.io WebSocket in real time.</p>
+            </div>
+          </div>
+          <div class="info-step">
+            <div class="step-n">2</div>
+            <div class="step-b">
+              <h4>AI Analyzes Real Audio</h4>
+              <p>The Web Speech API transcribes speech in the browser. Each audio frame (PCM Float32 data) is analyzed by the backend for RMS energy, Zero-Crossing Rate, spectral flux, and keyword matches.</p>
+            </div>
+          </div>
+          <div class="info-step">
+            <div class="step-n">3</div>
+            <div class="step-b">
+              <h4>Danger Detected</h4>
+              <p>When panic keyword is heard 3× within 10 seconds, or confidence exceeds 75%, the system transitions to DANGER state. The backend emits a real-time Socket.io event to all connected clients.</p>
+            </div>
+          </div>
+          <div class="info-step">
+            <div class="step-n">4</div>
+            <div class="step-b">
+              <h4>Real SMS via Twilio</h4>
+              <p>Twilio API sends actual SMS messages to every saved contact with your real GPS coordinates and a Google Maps link. You can confirm or dismiss within 10 seconds.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-hdr">🤖 Real Tech Stack</div>
+        <div class="chips-wrap">
+          <div class="chip">🎙️ Web Audio API</div>
+          <div class="chip">🗣️ Web Speech API</div>
+          <div class="chip">⚡ Socket.io WS</div>
+          <div class="chip">📱 Twilio SMS</div>
+          <div class="chip">📍 Geolocation API</div>
+          <div class="chip">🔢 NumPy-style Analysis</div>
+          <div class="chip">💾 SQLite DB</div>
+          <div class="chip">🟢 Node.js + Express</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-hdr">🔧 Technical Specs</div>
+        <table class="tech-tbl">
+          <tr><td>Backend</td><td>Node.js + Express + Socket.io</td></tr>
+          <tr><td>Audio Capture</td><td>Web Audio API — 16kHz, Float32 PCM</td></tr>
+          <tr><td>Speech-to-Text</td><td>Browser Web Speech API (free)</td></tr>
+          <tr><td>SMS Alerts</td><td>Twilio REST API — real delivery</td></tr>
+          <tr><td>Database</td><td>SQLite via better-sqlite3</td></tr>
+          <tr><td>Frame Rate</td><td>~8 frames/sec to backend</td></tr>
+          <tr><td>Latency</td><td>&lt; 200ms detection to alert</td></tr>
+          <tr><td>Privacy</td><td>No audio stored — analysis only</td></tr>
+        </table>
+      </div>
+
+      <!-- Connection info card -->
+      <div class="card">
+        <div class="card-hdr">🔌 Connection</div>
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <div class="conn-bar" id="serverConnBar">
+            <div class="conn-dot" id="connDot2"></div>
+            <span id="connText2" style="font-size:11px">Connecting to backend…</span>
+          </div>
+          <div style="font-family:var(--f-mono);font-size:11px;color:var(--txt3)">
+            Backend: <span style="color:var(--neon)">ws://localhost:3001</span>
+          </div>
+        </div>
+      </div>
+
+      <div style="font-family:var(--f-mono);font-size:10px;color:var(--txt3);text-align:center;padding:4px 0">
+        VoiceShield v2.0.0 · Node.js + Socket.io · © 2025
+      </div>
+
+      <div class="pb"></div>
+    </div>
+    <!-- ── END ABOUT ─────────────────────────────────────── -->
+
+  </div>
+  <!-- ── END PAGES ─────────────────────────────────────────── -->
+
+  <!-- Bottom Nav -->
+  <div class="bottom-nav">
+    <div class="nav-btn active" data-page="home">
+      <div class="nav-icon">🏠</div>
+      <div class="nav-lbl">Home</div>
+    </div>
+    <div class="nav-btn" data-page="dashboard">
+      <div class="nav-icon">📊</div>
+      <div class="nav-lbl">Dashboard</div>
+    </div>
+    <div class="nav-btn" data-page="emergency">
+      <div class="nav-icon">🚨</div>
+      <div class="nav-alert" id="navAlert"></div>
+      <div class="nav-lbl">Emergency</div>
+    </div>
+    <div class="nav-btn" data-page="about">
+      <div class="nav-icon">ℹ️</div>
+      <div class="nav-lbl">About</div>
+    </div>
+  </div>
+
+</div>
+<!-- ── END APP SHELL ─────────────────────────────────────── -->
+
+<!-- Socket.io client (served by backend) -->
+<script src="/socket.io/socket.io.js"></script>
+<!-- Audio engine -->
+<script src="audio.js"></script>
+<!-- Dashboard engine -->
+<script src="dashboard.js"></script>
+<!-- Main app -->
+<script src="app.js"></script>
+
+</body>
+</html>
